@@ -77,6 +77,34 @@ class ViesRegistryTimeoutTestCase(TestCase):
 
         self.assertEqual(mock_post.call_args.kwargs['timeout'], 45)
 
+    @patch('pyvat.registries.requests.post')
+    def test_user_agent_is_not_set_by_default(self, mock_post):
+        """Without a custom value, the HTTP library sets the User-Agent."""
+        mock_post.return_value = _make_response(text=VALID_RESPONSE_XML)
+
+        ViesRegistry().check_vat_number('47458714', 'DK', False)
+
+        self.assertEqual(
+            mock_post.call_args.kwargs['headers'],
+            {'Content-Type': 'text/xml; charset=utf-8'}
+        )
+
+    @patch('pyvat.registries.requests.post')
+    def test_custom_user_agent_is_sent(self, mock_post):
+        """The configured User-Agent is used for the actual SOAP request."""
+        mock_post.return_value = _make_response(text=VALID_RESPONSE_XML)
+
+        registry = ViesRegistry(user_agent='MyApp/1.0')
+        registry.check_vat_number('47458714', 'DK', False)
+
+        self.assertEqual(
+            mock_post.call_args.kwargs['headers'],
+            {
+                'Content-Type': 'text/xml; charset=utf-8',
+                'User-Agent': 'MyApp/1.0',
+            }
+        )
+
     def test_service_url_uses_https(self):
         """The VIES endpoint must be requested over HTTPS."""
         self.assertTrue(
