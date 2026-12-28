@@ -21,17 +21,31 @@ class Registry(object):
     TIMEOUT_ENV_VAR = None
     """Name of the environment variable that overrides the default timeout."""
 
-    def __init__(self, timeout=None):
+    user_agent = None
+    """Value of the ``User-Agent`` header sent to the registry.
+
+    ``None`` keeps the default value of the HTTP library.
+    """
+
+    def __init__(self, timeout=None, user_agent=None):
         """
         :param timeout: Timeout in seconds for requests to the registry.
             Defaults to the value of the environment variable named by
             :attr:`TIMEOUT_ENV_VAR` if set, otherwise :attr:`DEFAULT_TIMEOUT`.
+        :param user_agent: ``User-Agent`` header for requests to the registry.
+            Defaults to the value set by the HTTP library.
         """
         if timeout is None and self.TIMEOUT_ENV_VAR:
             env_timeout = os.environ.get(self.TIMEOUT_ENV_VAR)
             if env_timeout:
                 timeout = float(env_timeout)
         self.timeout = timeout if timeout is not None else self.DEFAULT_TIMEOUT
+        if user_agent is not None:
+            self.user_agent = user_agent
+
+    def _user_agent_headers(self):
+        """Returns the ``User-Agent`` header, or nothing if none is set."""
+        return {'User-Agent': self.user_agent} if self.user_agent else {}
 
     def check_vat_number(self, vat_number, country_code, test):
         """Check if a VAT number is valid according to the registry.
@@ -135,13 +149,14 @@ class ViesRegistry(Registry):
             request_data,
         ]
 
+        headers = self._user_agent_headers()
+        headers['Content-Type'] = 'text/xml; charset=utf-8'
+
         try:
             response = requests.post(
                 self.CHECK_VAT_SERVICE_URL,
                 data=request_data.encode('utf-8'),
-                headers={
-                    'Content-Type': 'text/xml; charset=utf-8',
-                },
+                headers=headers,
                 timeout=self.timeout
             )
         except Timeout as e:
@@ -384,7 +399,8 @@ class HMRCRegistry(Registry):
             "client_id": os.environ.get('PYVAT_UK_CLIENT_ID'),
             "client_secret": os.environ.get('PYVAT_UK_CLIENT_SECRET'),
         }
-        r = requests.post(url, data=data, timeout=self.timeout)
+        r = requests.post(url, data=data, timeout=self.timeout,
+                          headers=self._user_agent_headers())
         if r.ok:
             response = r.json()
             self.access_token = response["access_token"]
@@ -393,12 +409,14 @@ class HMRCRegistry(Registry):
 
     def _authentication_headers(self):
         """Returns authentication headers."""
-        return {
+        headers = self._user_agent_headers()
+        headers.update({
             "Authorization": "Bearer " + self.access_token,
             "content-type": "application/json",
             "Accept": "application/vnd.hmrc.2.0+json",
             "charset": "UTF-8",
-        }
+        })
+        return headers
 
 
 __all__ = ('Registry', 'ViesRegistry', 'HMRCRegistry', 'EgyptRegistry', 'SwitzerlandRegistry', 'CanadaRegistry', 'NorwayRegistry')

@@ -142,6 +142,43 @@ class HMRCRegistryTestCase(TestCase):
         self.assertEqual(mock_get.call_args.kwargs['timeout'], 30)
 
     @patch('pyvat.registries.requests.get')
+    @patch('pyvat.registries.requests.post')
+    def test_user_agent_is_not_set_by_default(self, mock_post, mock_get):
+        """Without a custom value, the HTTP library sets the User-Agent."""
+        mock_post.return_value = _make_response(
+            200, json_data={'access_token': 'new-token'}
+        )
+        mock_get.return_value = _make_response(404)
+
+        HMRCRegistry().check_vat_number('123456789', 'GB', False)
+
+        self.assertFalse(mock_post.call_args.kwargs['headers'])
+        self.assertNotIn('User-Agent', mock_get.call_args.kwargs['headers'])
+
+    @patch('pyvat.registries.requests.get')
+    @patch('pyvat.registries.requests.post')
+    def test_custom_user_agent_is_sent(self, mock_post, mock_get):
+        """The token and the lookup requests carry the configured value."""
+        mock_post.return_value = _make_response(
+            200, json_data={'access_token': 'new-token'}
+        )
+        mock_get.return_value = _make_response(404)
+
+        registry = HMRCRegistry()
+        registry.user_agent = 'MyApp/1.0'
+        registry.check_vat_number('123456789', 'GB', False)
+
+        for mock_request in (mock_post, mock_get):
+            self.assertEqual(
+                mock_request.call_args.kwargs['headers']['User-Agent'],
+                'MyApp/1.0'
+            )
+        self.assertEqual(
+            mock_get.call_args.kwargs['headers']['Authorization'],
+            'Bearer new-token'
+        )
+
+    @patch('pyvat.registries.requests.get')
     def test_timeout_raises_server_error(self, mock_get):
         """A request timeout must raise ServerError so outage detection works."""
         mock_get.side_effect = Timeout('connection timed out')

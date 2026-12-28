@@ -99,6 +99,27 @@ following order of precedence:
 On timeout, registry checks do not raise — the result carries
 ``is_valid=None`` with a ``timed out`` entry in its ``log_lines``.
 
+**Registry request User-Agent**
+
+By default, requests to the registries carry the ``User-Agent`` of the
+``requests`` library. To identify your application instead, pass a value to the
+constructor:
+
+.. code-block:: python
+
+    from pyvat.registries import ViesRegistry
+
+    vies = ViesRegistry(user_agent='MyApp/1.0 (https://example.com)')
+
+or set it on the shared registries used by ``pyvat.check_vat_number``:
+
+.. code-block:: python
+
+    import pyvat
+
+    pyvat.VIES_REGISTRY.user_agent = 'MyApp/1.0 (https://example.com)'
+    pyvat.HMRC_REGISTRY.user_agent = 'MyApp/1.0 (https://example.com)'
+
 **HMRC API credentials**
 
 Validating GB VAT numbers against the HMRC API requires OAuth client
